@@ -65,6 +65,18 @@ class GeoIP2Test < Test::Unit::TestCase
     end
   end
 
+  sub_test_case "uint64 decoding" do
+    # The decoder test database stores 2**60 in the "uint64" field; its low
+    # 32 bits are zero, so a truncating decode would wrongly return 0.
+    test "a uint64 larger than 2**32 is returned without truncation" do
+      db = GeoIP2::Database.new(mmdb_test_data("MaxMind-DB-test-decoder.mmdb"))
+      result = db.lookup("1.1.1.1")
+      assert_equal([2**60, 2**60],
+                   [result.get_value("uint64"), result.to_h["uint64"]])
+      db.close
+    end
+  end
+
   sub_test_case "get_value with invalid keys" do
     setup do
       @db = GeoIP2::Database.new(mmdb_test_data("GeoIP2-City-Test.mmdb"))
