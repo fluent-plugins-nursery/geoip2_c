@@ -170,7 +170,7 @@ mmdb_entry_data_decode(MMDB_entry_data_s *entry_data)
   case MMDB_DATA_TYPE_INT32:
     return INT2NUM(entry_data->int32);
   case MMDB_DATA_TYPE_UINT64:
-    return UINT2NUM(entry_data->uint64);
+    return ULL2NUM(entry_data->uint64);
   case MMDB_DATA_TYPE_UINT128:
     /* uint128 does not fit in a C unsigned long, so build the Integer from the
      * full 128 bits instead of truncating it through UINT2NUM. */
