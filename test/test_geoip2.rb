@@ -31,6 +31,12 @@ class GeoIP2Test < Test::Unit::TestCase
       assert_raise(GeoIP2::Error) { result.get_value("city", "names", "en") }
     end
 
+    test "lookup after the database is closed raises, not crashes" do
+      db = city_db
+      db.close
+      assert_raise(GeoIP2::Error.new("the database is closed")) { db.lookup("81.2.69.142") }
+    end
+
     test "result keeps its database alive across GC" do
       result = nil
       1.times do
@@ -50,6 +56,29 @@ class GeoIP2Test < Test::Unit::TestCase
       path = mmdb_test_data("GeoIP2-City-Test.mmdb")
       db = GeoIP2::Database.new(path)
       10.times { db.open_mmdb(path) }
+      assert_equal("London", db.lookup("81.2.69.142").get_value("city", "names", "en"))
+      db.close
+    end
+  end
+
+  sub_test_case "failing to open a database" do
+    setup do
+      @path = mmdb_test_data("GeoIP2-City-Test.mmdb")
+      @invalid_path = mmdb_test_data("GeoIP2-City-Test-Invalid-Node-Count.mmdb")
+    end
+
+    test "lookup after a failed open_mmdb raises, not crashes" do
+      db = GeoIP2::Database.new(@path)
+      assert_raise(GeoIP2::Error) { db.open_mmdb(@invalid_path) }
+      assert_raise(GeoIP2::Error.new("the database is closed")) { db.lookup("81.2.69.142") }
+    end
+
+    # Both files occupy the same number of pages, so the second one is likely
+    # to be mapped at the address that the failed open has released.
+    test "a failed open does not unmap a database opened afterwards" do
+      assert_raise(GeoIP2::Error) { GeoIP2::Database.new(@invalid_path) }
+      db = GeoIP2::Database.new(@path)
+      GC.start
       assert_equal("London", db.lookup("81.2.69.142").get_value("city", "names", "en"))
       db.close
     end
