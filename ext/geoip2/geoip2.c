@@ -84,6 +84,9 @@ mmdb_open(const char *db_path, MMDB_s *mmdb)
   int status = MMDB_open(db_path, MMDB_MODE_MMAP, mmdb);
 
   if (status != MMDB_SUCCESS) {
+    /* libmaxminddb before 1.13.0 unmaps the file on failure but leaves this
+     * pointer set, so the file would be unmapped again on close or GC. */
+    mmdb->file_content = NULL;
     rb_raise(rb_eGeoIP2Error, "%s: %s", MMDB_strerror(status), db_path);
   }
 }
@@ -347,6 +350,9 @@ rb_geoip2_db_lookup(VALUE self, VALUE ip)
   ip_str = StringValueCStr(ip);
 
   TypedData_Get_Struct(self, struct MMDB_s, &rb_mmdb_type, mmdb);
+  if (mmdb_is_closed(mmdb)) {
+    rb_raise(rb_eGeoIP2Error, "the database is closed");
+  }
   result = mmdb_lookup(mmdb, ip_str, false);
 
   if (!result.found_entry) {
